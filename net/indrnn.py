@@ -12,15 +12,15 @@ from torch.nn import Parameter
 
 # from cuda_IndRNN_onlyrecurrent import IndRNN_onlyrecurrent as IndRNN
 # if no cuda, then use the following line
-from IndRNN_onlyrecurrent import IndRNN_onlyrecurrent as IndRNN
+from .IndRNN_onlyrecurrent import IndRNN_onlyrecurrent as IndRNN
 
 
-from __main__ import args, U_bound
+from __main__ import arg, U_bound
 
-MAG = args.MAG
-# U_bound=np.power(10,(np.log10(MAG)/args.seq_len))
-U_lowbound = np.power(10, (np.log10(1.0 / MAG) / args.seq_len))
-from utils import Batch_norm_overtime, Linear_overtime_module, Dropout_overtime_module
+MAG = arg.MAG
+# U_bound=np.power(10,(np.log10(MAG)/arg.seq_len))
+U_lowbound = np.power(10, (np.log10(1.0 / MAG) / arg.seq_len))
+from .utils import Batch_norm_overtime, Linear_overtime_module, Dropout_overtime_module
 
 BN = Batch_norm_overtime
 Linear_overtime = Linear_overtime_module
@@ -30,10 +30,10 @@ class IndRNNwithBN(nn.Sequential):
     def __init__(self, hidden_size, seq_len, bn_location="bn_after"):
         super(IndRNNwithBN, self).__init__()
         if bn_location == "bn_before":
-            self.add_module("norm1", BN(hidden_size, args.seq_len))
+            self.add_module("norm1", BN(hidden_size, arg.seq_len))
         self.add_module("indrnn1", IndRNN(hidden_size))
         if bn_location == "bn_after":
-            self.add_module("norm1", BN(hidden_size, args.seq_len))
+            self.add_module("norm1", BN(hidden_size, arg.seq_len))
         if (bn_location != "bn_before") and (bn_location != "bn_after"):
             print("Please select a batch normalization mode.")
             assert 2 == 3
@@ -48,12 +48,12 @@ class _DenseLayer(nn.Sequential):
     def __init__(self, num_input_features, growth_rate, bn_size, drop_rate, drop_rate_2):
         super(_DenseLayer, self).__init__()
         self.add_module("fc1", Linear_overtime(num_input_features, bn_size * growth_rate))
-        self.add_module("IndRNNwithBN1", IndRNNwithBN(bn_size * growth_rate, args.seq_len, args.bn_location))
+        self.add_module("IndRNNwithBN1", IndRNNwithBN(bn_size * growth_rate, arg.seq_len, arg.bn_location))
         if drop_rate_2 > 0:
             self.add_module("drop2", Dropout_overtime_module(drop_rate_2))
 
         self.add_module("fc2", Linear_overtime(bn_size * growth_rate, growth_rate))
-        self.add_module("IndRNNwithBN2", IndRNNwithBN(growth_rate, args.seq_len, args.bn_location))
+        self.add_module("IndRNNwithBN2", IndRNNwithBN(growth_rate, arg.seq_len, arg.bn_location))
         if drop_rate > 0:
             self.add_module("drop1", Dropout_overtime_module(drop_rate))
 
@@ -75,7 +75,7 @@ class _Transition(nn.Sequential):
     def __init__(self, num_input_features, num_output_features, drop_rate, last_layer=False):
         super(_Transition, self).__init__()
         self.add_module("fc", Linear_overtime(num_input_features, num_output_features))
-        self.add_module("IndRNNwithBN", IndRNNwithBN(num_output_features, args.seq_len, args.bn_location))
+        self.add_module("IndRNNwithBN", IndRNNwithBN(num_output_features, arg.seq_len, arg.bn_location))
         if drop_rate > 0:
             self.add_module("drop", Dropout_overtime_module(drop_rate))
 
@@ -89,17 +89,17 @@ class DenseNet(nn.Module):  # DenseNet(nn.Module):
         block_config=(6, 12, 24, 16),
         num_init_features=64,
         bn_size=4,
-        drop_rate=args.dropout,
-        drop_rate_2=args.dropout_sec,
-        drop_rate_trans=args.dropout_trans,
-        drop_rate_first=args.dropout_first,
-        drop_rate_last=args.dropout_last,
+        drop_rate=0.5,
+        drop_rate_2=0.1,
+        drop_rate_trans=0.3,
+        drop_rate_first=0.5,
+        drop_rate_last=0.3,
     ):
 
         super(DenseNet, self).__init__()
         self.features = nn.Sequential()
         self.features.add_module("fc0", Linear_overtime(input_size, num_init_features))
-        self.features.add_module("IndRNNwithBN0", IndRNNwithBN(num_init_features, args.seq_len, args.bn_location))
+        self.features.add_module("IndRNNwithBN0", IndRNNwithBN(num_init_features, arg.seq_len, arg.bn_location))
         if drop_rate_first > 0:
             self.features.add_module("drop0", Dropout_overtime_module(drop_rate_first))
 
@@ -115,19 +115,19 @@ class DenseNet(nn.Module):  # DenseNet(nn.Module):
                 num_features = num_features // 2
         # It seems adding one last transition layer shows little effect. But in the language modeling task where weight tying is used, it is necessary.
         # It also eases the weight_hh initialization if the last layer is specially initialized.
-        if args.add_last_layer:
+        if arg.add_last_layer:
             last_layer = _Transition(num_input_features=num_features, num_output_features=num_features // 2, drop_rate=drop_rate_trans, last_layer=True)
             self.features.add_module("lastlayer", last_layer)
             num_features = num_features // 2
 
-        self.classifier = nn.Linear(num_features * 3, num_classes)
+        # self.classifier = nn.Linear(num_features * 3, num_classes)
         self.init_weights()
 
     def init_weights(self):
         for name, param in self.named_parameters():
             if "weight_hh" in name:
                 param.data.uniform_(0, U_bound)
-                if args.u_lastlayer_ini and "lastlayer" in name and "indrnn" in name:
+                if arg.u_lastlayer_ini and "lastlayer" in name and "indrnn" in name:
                     param.data.uniform_(U_lowbound, U_bound)
                     print("correct last layer ini")
             if ("fc" in name) and "weight" in name:  #'denselayer' in name and
@@ -140,15 +140,15 @@ class DenseNet(nn.Module):  # DenseNet(nn.Module):
                 param.data.fill_(0.0)
 
     # @staticmethod
-    def forward(self, x1, x2, x3):
+    def forward(self, x1):
         features1 = self.features(x1)
-        features2 = self.features(x2)
-        features3 = self.features(x3)
-        out1 = features1[-1]
-        out2 = features2[-1]
-        out3 = features3[-1]
-        out = torch.cat((out1, out2, out3), 1)
-        out = self.classifier(out)
+        # features2 = self.features(x2)
+        # features3 = self.features(x3)
+        out = features1[-1]
+        # out2 = features2[-1]
+        # out3 = features3[-1]
+        # out = torch.cat((out1, out2, out3), 1)
+        # out = self.classifier(out)
         return out
 
 

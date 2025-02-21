@@ -102,6 +102,8 @@ class Processor():
                 data = data.float().to(self.device, non_blocking=True)
                 label = label.long().to(self.device, non_blocking=True)
 
+                print(data.shape)
+
                 # forward
                 output = self.model.forward(data)
                 loss = self.loss(output,label)
@@ -201,5 +203,8 @@ if __name__ == '__main__':
         parser.set_defaults(**default_arg)
 
     arg = parser.parse_args()
+
+    U_bound = arg.U_bound
+
     processor = Processor(arg)
     processor.start()

@@ -12,7 +12,7 @@ from torch.nn import Parameter
 
 # from cuda_IndRNN_onlyrecurrent import IndRNN_onlyrecurrent as IndRNN
 
-from IndRNN_onlyrecurrent import IndRNN_onlyrecurrent as IndRNN
+from .IndRNN_onlyrecurrent import IndRNN_onlyrecurrent as IndRNN
 
 
 class Batch_norm_overtime(nn.Module):

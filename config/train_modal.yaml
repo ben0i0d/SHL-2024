@@ -7,11 +7,26 @@ train_feeder_args:
 test_feeder_args:
   data_path: ./data/fft_data/valid/data.npy
 
+# super parameters
+MAG: 0.5
+U_bound: 1.1
+bn_location: 'bn_after'
+seq_len: 51
+
 # model
-model: net.indrnn.DenseNet
+model: net.DenseNet
 model_args:
-  channels: 9
+  input_size: 9
   num_classes: 4
+  growth_rate: 32
+  block_config: [6, 12, 24, 16]
+  num_init_features: 64
+  bn_size: 4
+  drop_rate: 0.5
+  drop_rate_2: 0.5
+  drop_rate_trans: 0.3
+  drop_rate_first: 0.5
+  drop_rate_last: 0.3
 
 #optim
 optimizer: 'Adam'
